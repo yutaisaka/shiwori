@@ -6,9 +6,9 @@
 #   例:  sh capture.sh logs/run-001.log python3 code/analyze.py
 #
 # 生成物:
-#   LOGFILE          — typescript。util-linux(2.2x+) はヘッダに開始 TS、
-#                      2.32+ はフッタに [COMMAND_EXIT_CODE="N"] が刻まれる。
-#                      内容部は pty 経由のため行末 CRLF。
+#   LOGFILE          — typescript。util-linux(2.2x+) はヘッダに開始 TS（2.23 は旧形式、
+#                      2.37+ は ISO）。フッタの rc は 2.23 に無く、2.37/2.39 に
+#                      [COMMAND_EXIT_CODE="N"]（実測）。内容部は pty 経由で CRLF。
 #   LOGFILE.timing   — ミリ秒タイミング・トレース（--timing= 指定）
 #   LOGFILE.stderr   — script 自身の stderr（警告・timing の fallback 先）
 #   LOGFILE の最後尾に [capture.sh] trailer を 1 行追記:
@@ -19,7 +19,7 @@
 #             wrapper は常に 0 を返し、ログ中の [capture.sh child-rc N] 行が rc の証拠。
 #
 # 実測（2026-12-28）:
-#   util-linux 2.39.3 (Ubuntu 24.04 aarch64, spark1): -e/-T/--timing/ banner+footer ok
+#   util-linux 2.39.3 (Ubuntu 24.04 aarch64, spark1): -e/-T/--timing/banner+footer ok
 #   util-linux 2.37.2 (Ubuntu 22.04 x86_64, c3):      -e/--timing= ok（-t FILE は罠）
 #   util-linux 2.23.2 (CentOS 7 x86_64, c3 上で単体実行): -e/--timing= ok（banner は旧形式・フッタ無し）
 #   coreutils script: 未実測（-e 検出失敗時の fallback 経路。banner 無し想定）

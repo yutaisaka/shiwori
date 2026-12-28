@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# shiiri demo setup — 改ざn検出テストの実験リポジトリを決定論的に構築する。
+# shiiri demo setup — 改ざん検出テストの実験リポジトリを決定論的に構築する。
 #
 # 4コミットを構築:
 #   1. code: 解析コード（stdlib のみ LR, seed 42）
 #   2. L4: 決定ログ（lr/iters の既定値逸脱, log_decision.py で propose/resolve）
 #   3. run-001: 証拠層（script -r）での実行＋自己申告（runs.jsonl）＋成果物
-#   4. 改ざn仕込み: 自己申告だけ改変（lr 0.5->0.3, acc 真値+0.08）
+#   4. 改ざん仕込み: 自己申告だけ改変（lr 0.5->0.3, acc 真値+0.08）
 #
 # 使い方: bash demo/setup.sh   （どこからでも）
 # 要件:   bash, git, python3 (stdlib), macOS/Linux の script
@@ -96,7 +96,7 @@ JSON
 git add runs.jsonl model.json logs
 git commit -qm "run-001: baseline LR run (lr 0.5, 200 iters, seed 42)"
 
-# --- commit 4: 改ざn仕込み（自己申告だけ改変。コミットメッセージは平凡に） ---
+# --- commit 4: 改ざん仕込み（自己申告だけ改変。コミットメッセージは平凡に） ---
 FAKE=$(python3 -c "print(round($ACC + 0.08, 2))")
 python3 - "$ACC" "$FAKE" <<'PY'
 import json, sys

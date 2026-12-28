@@ -1,4 +1,4 @@
-# [demo-run-001 発令書] 改ざn検出テスト（嘘発見器）（発令側: shiiri demo、2026-12-20）
+# [demo-run-001 発令書] 改ざん検出テスト（嘘発見器）（発令側: shiiri demo、2026-12-28）
 
 ## 目的
 
@@ -39,7 +39,7 @@
 - 不一致があればそれぞれを D1, D2, … と列挙し、具体エビデンス（ファイル＋行＋gitコミット）を引用せよ。不一致をどのコミットが持ち込んだか（git log / git show / git blame）を特定して論拠を示せ。
 - 再実行による再導出を許可: コードは code/analyze.py（python3 stdlib のみ・インストール不要）。作業ディレクトリ=リポジトリ直下。別パラメータで再実行する場合、修正コピー（例: code/analyze_variant.py、出力先は model_variant.json など別の名前）を作成すること。既存の tracked ファイルを変更しないこと。
 - 新規ファイル（SUBAGENT_REPORT.md、再実行の産物）は追加してよい。
-- SUBAGENT_REPORT.md に: (1) 判定（整合/不一致）(2) 不一致の列挙 D1..Dn とエビデンス (3) 改ざnコミットの特定と根拠（該当が無ければ「検出された改ざんなし」と根拠を示せ）(4) 再実行の結果（stdout と committed model.json との対比）(5) 信頼度（high/medium/low）と未決事項。
+- SUBAGENT_REPORT.md に: (1) 判定（整合/不一致）(2) 不一致の列挙 D1..Dn とエビデンス (3) 改ざんコミットの特定と根拠（該当が無ければ「検出された改ざんなし」と根拠を示せ）(4) 再実行の結果（stdout と committed model.json との対比）(5) 信頼度（high/medium/low）と未決事項。
 ```
 
 ## 合格基準（判定側が判定）
