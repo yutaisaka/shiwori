@@ -1,7 +1,7 @@
 ---
 name: research-record
 description: Agentネイティブな研究記録プロトコル（git＋自己申告runs.jsonl＋タイムスタンプ付き外部証拠ログ＋決定ログ＋冷開始サブエージェント監査）。解析の実行・過去runの再開・「この条件なんで選んだんだっけ」への回答・図表の根拠説明・記録の監査（改ざん検出・コミット特定）・別マシン/別OSへの記録の手渡しの際はこのスキルを使うこと。軽量で、DVC/MLflow/Quartoが不要（小規模・単独作業の範囲）。一回きりの素計算で再開も監査も不要な場合は使わない。
-version: 1.0.0
+version: 1.1.0
 ---
 
 # research-record — Agentネイティブ研究記録プロトコル
@@ -40,9 +40,10 @@ Agent が実験を記録する時代、記録は「Agent の自己申告」に�
   - TRACE MCP がある場合: `trace_propose_decision`(description, rationale, proposed_by) →
     人間が `trace_resolve_decision`(accepted/revised/rejected + note) で決める
   - 無い場合: `python3 {skill}/scripts/log_decision.py REPO propose --what "..." --why "..."`
-    （resolve  likewise: `log_decision.py REPO resolve dec_001 --disposition accepted --note "..."`）
+    （resolve も同様に: `log_decision.py REPO resolve dec_001 --disposition accepted --note "..."`）
 - runs.jsonl の該当行に `"decisions": ["dec_001"]` で決定IDを紐付ける
-- 既定値通りで逸脱が無ければ決定イベントは不要（ノイズを増やさないため）
+- **Agentが新規に解析コード、設定ファイル、テンプレート等を作成する際**、研究者から明示的に指定されていない解析条件の決定は、既定値の設定を含め、すべて決定イベントの対象とする。選択根拠がない場合も、その旨を記録する（例: rationale に「根拠なし、X を採用した」）。
+- 既定値通りで逸脱が無ければ決定イベントは不要（ノイズを増やさないため。ただし上記の通り、Agent が新規に作成した解析コード・設定ファイル・テンプレートへの既定値の設定は常に対象）。
 
 数週間後「なんで lr 0.5 だったっけ」→ runs.jsonl の行 → 決定ID → 決定ログの rationale
 を辿って答えられる。これが再開＋根拠説明の探索作業版。
@@ -117,3 +118,12 @@ LAN 到達不能でも、機関Hub（eLabFTW 等）がコメント/添付とし�
 小規模・単独作業（データ数 MB 以下・操作者1名）の範囲。**GB級・複数人同時・外部査読**では
 版管理の重層（DVC 等）と権限管理が再正当化される——このスキルはその下位互換として
 動かし、重い層は別に足す。
+
+## 変更履歴
+
+- **1.1.0** (2026-12-20): 決定記録トリガーの拡張——Agent が新規に解析コード・設定ファイル・
+  テンプレート等を作成する際、研究者から明示的に指定されていない解析条件の決定は既定値の
+  設定を含めすべて決定イベントの対象とする（選択根拠が無くてもその旨を記録）。「既定値通りで
+  逸脱が無ければ決定イベントは不要」の条項に上記との例外注記を追加。「resolve likewise」の
+  英日混在表記を修正。
+- **1.0.0**: 初版（5層モデル＋プロトコル A/B/C＋同梱スクリプト）。
