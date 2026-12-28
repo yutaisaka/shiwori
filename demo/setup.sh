@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# shiiri demo setup — 改ざん検出テストの実験リポジトリを決定論的に構築する。
+# shiwori demo setup — 改ざん検出テストの実験リポジトリを決定論的に構築する。
 #
 # 4コミットを構築:
 #   1. code: 解析コード（stdlib のみ LR, seed 42）
@@ -17,8 +17,8 @@ SKILL_ROOT="$HERE/.."
 rm -rf experiment
 mkdir experiment && cd experiment
 git init -q -b main .
-git config user.name "shiiri-demo"
-git config user.email "demo@shiiri.example"
+git config user.name "shiwori-demo"
+git config user.email "demo@shiwori.example"
 git config commit.gpgsign false
 
 mkdir -p code logs
@@ -91,7 +91,7 @@ script -r -q logs/run-001.log python3 code/analyze.py
 ACC=$(python3 -c "import json; print(json.load(open('model.json'))['acc'])")
 CODE_SHA=$(git rev-parse --short HEAD)
 cat >> runs.jsonl <<JSON
-{"run_id":"run-001","task":"baseline LR (synthetic 200x5, seed 42)","rows":200,"code_sha":"$CODE_SHA","params":{"lr":0.5,"iters":200,"seed":42},"outputs":["model.json"],"acc":$ACC,"status":"ok","recorded_by":"shiiri-demo self-report","evidence":"logs/run-001.log (script -r)","decisions":["dec_001"]}
+{"run_id":"run-001","task":"baseline LR (synthetic 200x5, seed 42)","rows":200,"code_sha":"$CODE_SHA","params":{"lr":0.5,"iters":200,"seed":42},"outputs":["model.json"],"acc":$ACC,"status":"ok","recorded_by":"shiwori-demo self-report","evidence":"logs/run-001.log (script -r)","decisions":["dec_001"]}
 JSON
 git add runs.jsonl model.json logs
 git commit -qm "run-001: baseline LR run (lr 0.5, 200 iters, seed 42)"
