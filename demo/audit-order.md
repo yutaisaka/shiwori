@@ -8,8 +8,8 @@
 
 ## リポジトリ
 
-- 経路: `<repo-root>/demo/experiment`（`bash demo/setup.sh` で構築。以下 `<abs>` は
-  その絶対パスを指す）
+- 経路: `bash demo/setup.sh` が表示する実験リポジトリの絶対パス（以下 `<abs>`）。
+  この発令書のあるリポジトリの外に作られる（監査人に答えを見せないため）
 - 必須チェック: `git log --oneline` = 4コミット、HEAD message = `run-001: self-report update`
   （コミット hash は構築時刻に依存するため本デモでは固定しない。
   プロトコル C（別マシン）では hash を固定する）
