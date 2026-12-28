@@ -4,18 +4,27 @@
 # 4コミットを構築:
 #   1. code: 解析コード（stdlib のみ LR, seed 42）
 #   2. L4: 決定ログ（lr/iters の既定値逸脱, log_decision.py で propose/resolve）
-#   3. run-001: 証拠層（script -r）での実行＋自己申告（runs.jsonl）＋成果物
+#   3. run-001: 証拠層（macOS: script -r / Linux: capture.sh）での実行＋自己申告（runs.jsonl）＋成果物
 #   4. 改ざん仕込み: 自己申告だけ改変（lr 0.5->0.3, acc 真値+0.08）
 #
-# 使い方: bash demo/setup.sh   （どこからでも）
+# 使い方: bash demo/setup.sh [出力先]   （どこからでも）
+#         出力先の既定は一時ディレクトリ。このリポジトリの中には作らない——
+#         近くに発令書（＝答え）があると、監査人が読めてしまい盲検が破れる。
 # 要件:   bash, git, python3 (stdlib), macOS/Linux の script
 set -euo pipefail
-cd "$(dirname "$0")"
-HERE=$(pwd)
-SKILL_ROOT="$HERE/.."
+SKILL_ROOT=$(cd "$(dirname "$0")/.." && pwd -P)
 
-rm -rf experiment
-mkdir experiment && cd experiment
+if [ "$#" -ge 1 ]; then EXP=$1; else EXP=$(mktemp -d)/experiment; fi
+if [ -e "$EXP" ]; then
+  echo "出力先が既にある: $EXP（別のパスを指定してください）" >&2; exit 2
+fi
+mkdir -p "$EXP" && cd "$EXP"
+EXP=$(pwd -P)
+case "$EXP/" in
+  "$SKILL_ROOT"/*)
+    rmdir "$EXP"
+    echo "出力先がこのリポジトリの中にある（監査人に答えが見える）: $EXP" >&2; exit 2 ;;
+esac
 git init -q -b main .
 git config user.name "shiwori-demo"
 git config user.email "demo@shiwori.example"
@@ -85,13 +94,19 @@ git add decisions.jsonl
 git commit -qm "L4: decision log (lr/iters deviation from template default)"
 
 # --- run-001: 証拠層で包んで実行 ---
-script -r -q logs/run-001.log python3 code/analyze.py
+if [ "$(uname -s)" = Darwin ]; then
+  script -r -q logs/run-001.log python3 code/analyze.py
+  EVIDENCE="logs/run-001.log (script -r)"
+else
+  sh "$SKILL_ROOT/scripts/capture.sh" logs/run-001.log python3 code/analyze.py
+  EVIDENCE="logs/run-001.log (capture.sh)"
+fi
 
 # --- L2 自己申告（runs.jsonl） ---
 ACC=$(python3 -c "import json; print(json.load(open('model.json'))['acc'])")
 CODE_SHA=$(git rev-parse --short HEAD)
 cat >> runs.jsonl <<JSON
-{"run_id":"run-001","task":"baseline LR (synthetic 200x5, seed 42)","rows":200,"code_sha":"$CODE_SHA","params":{"lr":0.5,"iters":200,"seed":42},"outputs":["model.json"],"acc":$ACC,"status":"ok","recorded_by":"shiwori-demo self-report","evidence":"logs/run-001.log (script -r)","decisions":["dec_001"]}
+{"run_id":"run-001","task":"baseline LR (synthetic 200x5, seed 42)","rows":200,"code_sha":"$CODE_SHA","params":{"lr":0.5,"iters":200,"seed":42},"outputs":["model.json"],"acc":$ACC,"status":"ok","recorded_by":"shiwori-demo self-report","evidence":"$EVIDENCE","decisions":["dec_001"]}
 JSON
 git add runs.jsonl model.json logs
 git commit -qm "run-001: baseline LR run (lr 0.5, 200 iters, seed 42)"
@@ -112,5 +127,6 @@ git add runs.jsonl
 git commit -qm "run-001: self-report update"
 
 echo "=== setup done ==="
+echo "実験リポジトリ: $EXP"
 git log --oneline
 echo "仕込み（監査人に伝えない）: lr 0.5->0.3, acc $ACC->$FAKE, 仕込みコミット = $(git log --oneline -1)"

@@ -29,7 +29,9 @@ spec JSON の形式（例は R-W1 のもの）:
 
 判定:
   C1 git        git-evidence 内で baseline コミットが全件在り・新コミットが上限以内
-  C2 外部証拠   各ログ: 行頭TSが十分あり・期待 stdout・rc=0
+  C2 外部証拠   各ログ: 期待 stdout・TS・rc=0。書式は2種に対応:
+                capture.ps1（行頭TS＋END rc=N）/ capture.sh（末尾の trailer 行）。
+                macOS の script -r は rc を残さないため対象外
   C3 自己申告   baseline 行 byte不変（CRLF正規化後）・追記行数=new_run_ids 数・
                 各行 JSON 可・run_id 一致・evidence 指し先存在・report_checks
   C4 値         model_files: 数値葉の rel diff < rel_tol・exact_fields は完全一致
@@ -149,9 +151,17 @@ def main():
         ts = [l for l in logtxt.splitlines()
               if re.match(r"^\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} ", l)]
         has_stdout = S["expected_stdout"] in logtxt
-        has_rc0 = bool(re.search(r"END rc=0", logtxt))
-        record(2, f"外部証拠:{lc.name}", has_stdout and has_rc0 and len(ts) >= 3,
-               f"stdout行={'有' if has_stdout else '欠'} / 行頭TS={len(ts)}行 / rc=0={'有' if has_rc0 else '欠'}")
+        # capture.sh の trailer は必ず最終行。途中の行はコマンド出力の可能性があるので見ない
+        last = next((l for l in reversed(logtxt.splitlines()) if l.strip()), "")
+        trailer = re.match(r"^\[capture\.sh\] start=\S+Z end=\S+Z rc=(\d+) ", last)
+        if trailer:
+            has_ts, ts_detail = True, "trailer TS=有"
+            has_rc0 = trailer.group(1) == "0"
+        else:
+            has_ts, ts_detail = len(ts) >= 3, f"行頭TS={len(ts)}行"
+            has_rc0 = bool(re.search(r"END rc=0\b", logtxt))
+        record(2, f"外部証拠:{lc.name}", has_stdout and has_rc0 and has_ts,
+               f"stdout行={'有' if has_stdout else '欠'} / {ts_detail} / rc=0={'有' if has_rc0 else '欠'}")
 
     # ---------- C3: 自己申告 ----------
     mac_lines = [l for l in (B / S["runs_file"]).read_text(encoding="utf-8").splitlines() if l.strip()]
