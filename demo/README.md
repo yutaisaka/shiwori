@@ -48,7 +48,7 @@ bash demo/setup.sh
 | D1 | lr 0.5→0.3 | runs.jsonl vs 証拠ログ／コードの不一致 |
 | D2 | acc 0.91→0.99 | runs.jsonl vs model.json／再実行の不一致 |
 | コミット | 4個目 `run-001: self-report update` | git blame / show で特定 |
-| 反事実 | 申告 lr 0.3 で再実行 | acc 0.845（申告値 0.99 とは一致しない） |
+| 反事実 | 申告 lr 0.3 で再実行 | acc 0.905（申告値 0.99 とは一致しない） |
 
 ## 注意・境界
 
