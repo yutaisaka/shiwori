@@ -1,0 +1,53 @@
+#!/usr/bin/env sh
+# capture.sh — L3 証拠層（Linux）。capture.ps1（Windows）の Linux 対応版。
+#
+# 使い方:
+#   sh capture.sh LOGFILE command [args...]
+#   例:  sh capture.sh logs/run-001.log python3 code/analyze.py
+#
+# 生成物:
+#   LOGFILE          — typescript。util-linux(2.2x+) はヘッダに開始 TS、
+#                      2.32+ はフッタに [COMMAND_EXIT_CODE="N"] が刻まれる。
+#                      内容部は pty 経由のため行末 CRLF。
+#   LOGFILE.timing   — ミリ秒タイミング・トレース（--timing= 指定）
+#   LOGFILE.stderr   — script 自身の stderr（警告・timing の fallback 先）
+#   LOGFILE の最後尾に [capture.sh] trailer を 1 行追記:
+#     [capture.sh] start=<ISO8601Z> end=<ISO8601Z> rc=<N> cmd="<cmd>"
+#     （開始/終了 TS・rc・cmd はバージョンに依存せず trailer が保証する）
+#
+# 終了コード: コマンドの rc（-e 利用可なら -e 経由）。coreutils 等の -e 無環境では
+#             wrapper は常に 0 を返し、ログ中の [capture.sh child-rc N] 行が rc の証拠。
+#
+# 実測（2026-12-28）:
+#   util-linux 2.39.3 (Ubuntu 24.04 aarch64, spark1): -e/-T/--timing/ banner+footer ok
+#   util-linux 2.37.2 (Ubuntu 22.04 x86_64, c3):      -e/--timing= ok（-t FILE は罠）
+#   util-linux 2.23.2 (CentOS 7 x86_64, c3 上で単体実行): -e/--timing= ok（banner は旧形式・フッタ無し）
+#   coreutils script: 未実測（-e 検出失敗時の fallback 経路。banner 無し想定）
+#
+# 罠（gotchas 参照）: `-t FILE`（別引数）は util-linux では FILE を typescript と
+# 誤認する（timing は stderr 行く）。タイミングは必ず `--timing=FILE` の等号形式で。
+
+set -u
+if [ "$#" -lt 2 ]; then
+  echo "usage: $0 LOGFILE command [args...]" >&2
+  exit 2
+fi
+log=$1; shift
+cmd=$*
+start=$(date -u +%Y-%m-%dT%H:%M:%S)
+
+HELP=$(script --help 2>&1)
+if printf '%s\n' "$HELP" | grep -q -- '-e, --return'; then
+  script -q -f -e --timing="$log.timing" -c "$cmd" "$log" 2> "$log.stderr"
+  rc=$?
+else
+  # -e 無し（coreutils < 8.25 等）: rc をコマンド内に埋め込む
+  script -q -f --timing="$log.timing" \
+    -c "$cmd; __rc=\$?; printf '[capture.sh child-rc %s] %s\n' \"\$__rc\" \"\$(date -u +%Y-%m-%dT%H:%M:%SZ)\"; exit \$__rc" \
+    "$log" 2> "$log.stderr"
+  rc=0
+fi
+
+printf '[capture.sh] start=%sZ end=%sZ rc=%s cmd="%s"\n' \
+  "$start" "$(date -u +%Y-%m-%dT%H:%M:%S)" "$rc" "$cmd" >> "$log"
+exit "$rc"

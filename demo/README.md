@@ -49,8 +49,8 @@ bash demo/setup.sh
 
 ## 注意・境界
 
-- macOS（`script -r`）/ Linux（GNU `script`、gotchas 参照）。Windows は
-  プロトコル C（capture.ps1）——跨OS 版は R-W2 型の将来拡張
+- macOS（`script -r`）/ Linux（`scripts/capture.sh`。gotchas「証拠層（Linux）」参照）。
+  Windows は プロトコル C（capture.ps1）——跨OS 版は R-W2 型の将来拡張
 - コミット hash は構築時刻に依存 → 本デモの発令書は hash を固定しない
   （プロトコル C の別マシン版では固定する）
 - 拡張候補: 失敗 run の証拠（traceback も消さない）の追加、

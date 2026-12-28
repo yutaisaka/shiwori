@@ -1,7 +1,7 @@
 ---
 name: research-record
 description: Agentネイティブな研究記録プロトコル（git＋自己申告runs.jsonl＋タイムスタンプ付き外部証拠ログ＋決定ログ＋冷開始サブエージェント監査）。解析手法の設計・解析コードや設定ファイルの新規作成、解析の実行・過去runの再開・「この条件なんで選んだんだっけ」への回答・図表の根拠説明・記録の監査（改ざん検出・コミット特定）・別マシン/別OSへの記録の手渡しの際はこのスキルを使うこと。軽量で、DVC/MLflow/Quartoが不要（小規模・単独作業の範囲）。一回きりの素計算で再開も監査も不要な場合は使わない。
-version: 1.3.0
+version: 1.4.0
 ---
 
 # research-record — Agentネイティブ研究記録プロトコル
@@ -24,7 +24,7 @@ Agent が実験を記録する時代、記録は「Agent の自己申告」に�
 |---|---|---|---|
 | L1 版管理 | git | コード・データ・成果物の hash 識別（code_sha で参照） | 未コミットの作業ツリー変更 |
 | L2 自己申告 | runs.jsonl（1 run = 1 行） | 条件・成果・証拠の指しの高速参照 | **自己申告なので改ざんされる**（R3 実証） |
-| L3 外部証拠 | `script -r` (macOS) / `capture.ps1` (pwsh) | 行頭TS＋rc が刻まれた実行transcript | ファイル自体は改ざん可能（tamper-evident ではない） |
+| L3 外部証拠 | `script -r` (macOS) / `capture.sh` (Linux) / `capture.ps1` (pwsh) | 行頭TS＋rc が刻まれた実行transcript | ファイル自体は改ざん可能（tamper-evident ではない） |
 | L4 決定ログ | TRACE MCP / フォールバック `decisions.jsonl` | **なぜその条件か**（提案/受理の rationale） | ここも自己申告制。作法の強制が唯一の保障 |
 | L5 再開・監査 | 冷開始サブエージェント（記憶ゼロ） | 3者比較・反事実再実行・コミット特定を「外から」 | LLM の限界。監査コスト=毎回フル再調査 |
 | L0 機関Hub（任意） | eLabFTW 等 | sha256 の機関側固定・別マシン間の非同期手渡し | アップロード手前の完全性は担保しない |
@@ -59,6 +59,8 @@ Agent が実験を記録する時代、記録は「Agent の自己申告」に�
    決定ログは空でよい
 3. 実行を**必ず証拠層で包む**（裸の stdout では外部証拠にならない）:
    - macOS: `script -r -q logs/run-001.log python code/analyze.py`
+   - Linux: `sh {skill}/scripts/capture.sh logs/run-001.log python code/analyze.py`
+     （timing・trailer は自動生成。罠は gotchas「証拠層（Linux）」参照）
    - Windows/pwsh: `pwsh -NoProfile -File {skill}/scripts/capture.ps1 -Log logs/run-001.log -Cmd "python code/analyze.py"`
    - 失敗した run のログも**消さない**（traceback が証拠になる——R2 で冷開始 Agent が
      自発的に発見して価値を実証した）
@@ -104,6 +106,8 @@ LAN 到達不能でも、機関Hub（eLabFTW 等）がコメント/添付とし�
 
 ## 同梱スクリプト
 
+- `scripts/capture.sh` — 証拠層（Linux。util-linux 2.23/2.37/2.39 で実測。ヘッダ/フッタの
+  バージョン差を trailer で吸収し、start/end TS＋rc＋cmd を常に保証）
 - `scripts/capture.ps1` — 証拠層（Windows/pwsh。`script -r` の代替。行頭TS＋rc を刻む。
   **このファイル版を使うこと**——リテラル `[(Ts)]` になる旧バグ版がある）
 - `scripts/verify_run.py` — 合格検証（baseline vs candidate＋spec JSON で自動判定）:
@@ -127,6 +131,14 @@ LAN 到達不能でも、機関Hub（eLabFTW 等）がコメント/添付とし�
 
 ## 変更履歴
 
+- **1.4.0** (2026-12-28): Linux 証拠層を追加——`scripts/capture.sh`（capture.ps1 の
+  Linux 対応版）。util-linux 2.39.3 (Ubuntu 24.04 aarch64) / 2.37.2 (Ubuntu 22.04 x86_64) /
+  2.23.2 (CentOS 7 バイナリ) で実測。罠発見: `-t FILE`（別引数）は FILE を typescript と
+  誤認し timing が stderr 行く（2.37 実測）ため `--timing=FILE` の等号形式に統一。
+  バージョン差（banner 形式・[COMMAND=]・フッタ rc の有無）を capture.sh の trailer
+  （start/end TS＋rc＋cmd）で吸収。プロトコル A ステップ 3・5層表・gotchas に反映。
+  跨OS 実測: デモ実験（analyze.py）macOS vs Linux(aarch64) で重みは byte 一致、
+  bias は 1 ulp（rel 8.3e-17）のみ。
 - **1.3.0** (2026-12-28): demo/ を追加——最小再現デモ（嘘発見器）。setup.sh が4コミットの
   実験リポジトリを決定論的に構築し改ざnを2箇所仕込む（lr 0.5→0.3、acc 0.91→0.99）、
   audit-order.md が手順＋合格基準を事前固定。macOS で端到端検証済み: 冷開始サブエージェントが

@@ -28,8 +28,27 @@
   `"[(Ts)]"` が補間されずリテラルになるバグがあった（= タイムスタンプが刻まれない）
 - 代替候補 `Start-Transcript`: セッションヘッダの時刻のみで**行単位のタイムスタンプが
   無い**＝弱い。証拠としては採用しない
-- Linux GNU `script`: `script -a -q -t <timing> <log> /bin/sh -c "<cmd>"`。注意:
-  Linux の `-t` はタイミング**ファイル**（macOS は flush 間隔。**意味が真逆**）
+## 証拠層（Linux: util-linux / coreutils script）
+
+- **`scripts/capture.sh` を使う**（capture.ps1 の Linux 対応版）。裸の `script` で
+  `-t FILE`（別引数）を使うと**罠**: util-linux は FILE を typescript ファイルと誤認し、
+  timing が stderr に行く（2.37 実測: typescript が `m1.timing` に入った）。
+  タイミングは必ず `--timing=FILE` の**等号形式**で
+- banner/フッタは**バージョンで形式が変わる**（実測表）:
+  | util-linux | banner | [COMMAND=] | フッタ rc | -e |
+  |---|---|---|---|---|
+  | 2.23.2 (el7) | 旧形式（ctime） | なし | なし | ○ |
+  | 2.37.2 (22.04) | ISO TS | なし | ○ | ○ |
+  | 2.39.3 (24.04) | ISO TS | ○ | ○ | ○ |
+  → バージョン非依存の start/end TS＋rc＋cmd は **capture.sh の trailer 行**が保証する。
+  監査時は banner 形式を見ずに trailer と内容部で判定する
+- `-e, --return`（子プロセス rc 返却）は 2.23 で実測確認（2.27+ だと思っていたが
+  2.23.2 にある）。coreutils < 8.25 は無い想定 → capture.sh が rc をログに埋め込む
+- 内容部は pty 経由で**行末 CRLF**、banner/trailer は LF——byte 比較時は `\r` を除去
+- coreutils の `script`（coreutils パッケージ版）は未実測。distros はほぼ util-linux
+  （Ubuntu 24.04 は bsdutils 提供）——`script --help` で `--return`/`--timing` を確認してから使う
+- 旧一行レシピ `script -a -q -t <timing> <log> /bin/sh -c "<cmd>"` は**無効**（util-linux は
+  位置引数のコマンド引数を持たない）。2026-12-28 に実測で置換
 
 ## git（跨OS）
 
