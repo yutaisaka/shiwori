@@ -1,7 +1,7 @@
 ---
 name: shiwori
 description: SHIWORI（しをり）— Agentネイティブな研究記録プロトコル（git＋自己申告runs.jsonl＋タイムスタンプ付き外部証拠ログ＋決定ログ＋冷開始サブエージェント監査）。解析手法の設計・解析コードや設定ファイルの新規作成、解析の実行・過去runの再開・「この条件なんで選んだんだっけ」への回答・図表の根拠説明・記録の監査（改ざん検出・コミット特定）・別マシン/別OSへの記録の手渡しの際はこのスキルを使うこと。軽量で、DVC/MLflow/Quartoが不要（小規模・単独作業の範囲）。一回きりの素計算で再開も監査も不要な場合は使わない。
-version: 1.5.0
+version: 1.6.0
 ---
 
 # SHIWORI（しをり）
@@ -141,6 +141,14 @@ LAN 到達不能でも、機関Hub（eLabFTW 等）がコメント/添付とし�
 
 ## 変更履歴
 
+- **1.6.0** (2026-12-28): PR #1（fix/capture-and-demo）の統合——capture.sh が引数分割を
+  シェルクォートで保持（`sh -c 'exit 3'` が `sh -c exit 3`（rc=0）になるバグ修正、c3 で
+  rc=3 伝播を実測）・-e 無環境ではログ中の [capture.sh child-rc N] 行から rc を読む
+  （行が無ければ 1）。verify_run.py の C2 が証拠ログ2書式に対応（capture.ps1: 行頭TS＋
+  END rc / capture.sh: 末尾 trailer。macOS の script -r は rc を残さないため対象外と明記）。
+  デモは Linux 対応（capture.sh を自動選択）＋実験リポジトリをリポジトリ外に生成する
+  盲検化（リポジトリ内への出力を拒否）。反事実 acc を実測値 0.905 に修正（旧 0.845 は
+  noise 1.8 条件の誤った測定値だった）。監査人に SKILL.md を読ませない旨の注記を追加。
 - **1.5.0** (2026-12-28): プロジェクト名を **SHIWORI（しをり）** に（frontmatter の識別子は
   `shiwori`）。正式名「Structured History of Investigations With Observations, Rationales
   and Iterations」とキャッチコピー・出典（西行『新古今和歌集』）・3役割（栞/枝折/しおり）を
