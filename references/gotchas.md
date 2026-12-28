@@ -5,14 +5,14 @@
 
 ## eLabFTW（機関Hub）
 
-- **HTTP/2 で `Authorization` が時折 401** → curl 直呼びなら `--http1.1` ＋ 401 のとき
+- **HTTP/2 で `Authorization` が時折 401** → curl 直呼出なら `--http1.1` ＋ 401 のとき
   同一操作を1回リトライが必須。MCP 経由でも 401 が来たら1回リトライ
   （同一 key・同一操作の2回目は通る）
 - **5.x には blocks API が無い**——step の内容は `body`（markdown）に入る。
   `title` だけで作ると空 step になる（2.x の blocks 概念は廃止）
 - ファイル添付は `POST /experiments/{id}/uploads`（multipart）。
   **本体のダウンロードは `GET /experiments/{id}/uploads/{uploadId}?format=binary`**
-  （`/file` や `/uploadfile` 付け子はメタJSONを返すだけ）
+  （`/file` や `/uploadfile` へのアクセスはメタJSONを返すだけ）
 - eLabFTW 側が **sha256 を自動記録**（メタAPI で読める）——アップロード後は
   「ローカル sha256 = eLabFTW 記録値」の突合で完全性を確認する
 - tags は `{"tags":[...]}` 配列形式（単数 `tag` は 400）
@@ -59,7 +59,7 @@
 - `related_decision_ids` は**同一セッション内の** event id しか参照できない
   （別セッションの evt を参照すると Dangling reference でエラー）
 - MCP サーバー未設定なら `scripts/log_decision.py`（decisions.jsonl フォールバック）に
-  逃がす。フィールド名は揃えてあるので後で TRACE に移行可能
+  フォールバックする。フィールド名は揃えてあるので後で TRACE に移行可能
 
 ## サブエージェント（冷開始）
 
