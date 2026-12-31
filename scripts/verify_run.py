@@ -33,7 +33,7 @@ spec JSON の形式（例は R-W1 のもの）:
                 capture.ps1（行頭TS＋END rc=N）/ capture.sh（末尾の trailer 行）。
                 macOS の script -r は rc を残さないため対象外
   C3 自己申告   baseline 行 byte不変（CRLF正規化後）・追記行数=new_run_ids 数・
-                各行 JSON 可・run_id 一致・evidence 指し先存在・report_checks
+                各 run_id が1回ずつ出現・evidence が C2 対象ログを参照・report_checks
   C4 値         model_files: 数値葉の rel diff < rel_tol・exact_fields は完全一致
   C5 byte差     svg: CRLF正規化後 byte一致 / model: 同上、または 1ulp 値の置換で
                 baseline と一致（= byte差が CRLF＋数値桁で説明可能）
@@ -43,7 +43,7 @@ spec JSON の形式（例は R-W1 のもの）:
 exit 0 = 全PASS。
 """
 import argparse, hashlib, json, re, sys
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 
 def sha256(p: Path) -> str:
@@ -90,6 +90,22 @@ def pair_path(e, B: Path, C: Path):
     return B / e, C / e
 
 
+def references_log(evidence, root, logs):
+    """追記行の evidence は候補側の log_files のいずれかを指すこと。"""
+    if not isinstance(evidence, str) or not evidence.strip():
+        return False
+    # 空白を含むパスと末尾の注記（例: " (capture.ps1)"）を区別する。
+    # Windows 由来の区切り文字も他の OS で扱えるようにする。
+    ref = PureWindowsPath(re.sub(r"\s+\([^()]*\)$", "", evidence.strip()))
+    if ref.anchor or ".." in ref.parts or not ref.name:
+        return False
+    path = root.joinpath(*ref.parts)
+    if path in logs:
+        return True
+    # 平置きで手渡された場合だけ、候補直下の検証対象ログに対応させる。
+    return (root / ref.name) in logs and not path.exists()
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--baseline", required=True)
@@ -112,7 +128,7 @@ def main():
     log_pairs = [pair_path(f, B, C) for f in S["log_files"]]
     missing = []
     for _b, c in model_pairs + svg_pairs + log_pairs:
-        if not c.exists():
+        if not c.is_file():
             missing.append(f"candidate:{c.name}")
     if not (B / S["runs_file"]).exists():
         missing.append(f"baseline:{S['runs_file']}")
@@ -146,20 +162,29 @@ def main():
         record(1, "git", False, "git-evidence 欠落（手動確認: git log --oneline / rev-parse HEAD）")
 
     # ---------- C2: 外部証拠 ----------
+    if not log_pairs:
+        record(2, "外部証拠", False, "log_files が空")
+    ps_ts = re.compile(r"^\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} [^\]]+\] ")
     for _lf, lc in log_pairs:
-        logtxt = lc.read_text(encoding="utf-8", errors="replace")
-        ts = [l for l in logtxt.splitlines()
-              if re.match(r"^\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} ", l)]
-        has_stdout = S["expected_stdout"] in logtxt
-        # capture.sh の trailer は必ず最終行。途中の行はコマンド出力の可能性があるので見ない
-        last = next((l for l in reversed(logtxt.splitlines()) if l.strip()), "")
+        lines = lc.read_text(encoding="utf-8", errors="replace").rstrip().splitlines()
+        # rc は両書式とも最終行で判定。コマンド自体に期待文字列が含まれても出力とは数えない。
+        last = lines[-1] if lines else ""
         trailer = re.match(r"^\[capture\.sh\] start=\S+Z end=\S+Z rc=(\d+) ", last)
         if trailer:
             has_ts, ts_detail = True, "trailer TS=有"
             has_rc0 = trailer.group(1) == "0"
+            output = lines[:-1]
+            if output and (output[0].startswith("Script started ") or "[COMMAND=" in output[0]):
+                output = output[1:]
+            if output and (output[-1].startswith("Script done ") or "[COMMAND_EXIT_CODE=" in output[-1]):
+                output = output[:-1]
         else:
-            has_ts, ts_detail = len(ts) >= 3, f"行頭TS={len(ts)}行"
-            has_rc0 = bool(re.search(r"END rc=0\b", logtxt))
+            ts = [ps_ts.sub("", line) for line in lines if ps_ts.match(line)]
+            has_ts = len(ts) >= 3 and ts[0].startswith("START: ")
+            ts_detail = f"行頭TS={len(ts)}行"
+            has_rc0 = bool(ps_ts.match(last)) and ts[-1] == "END rc=0"
+            output = ts[1:-1]
+        has_stdout = any(S["expected_stdout"] in line for line in output)
         record(2, f"外部証拠:{lc.name}", has_stdout and has_rc0 and has_ts,
                f"stdout行={'有' if has_stdout else '欠'} / {ts_detail} / rc=0={'有' if has_rc0 else '欠'}")
 
@@ -172,6 +197,8 @@ def main():
     ok_count = n_new == len(S["new_run_ids"])
     detail3 = [f"baseline行不変={'是' if ok_prefix else '否'}", f"追記{n_new}行(期待{len(S['new_run_ids'])})"]
     ok_all = ok_prefix and ok_count
+    logs = {lc for _, lc in log_pairs}
+    seen = set()
     for line in win_lines[len(mac_lines):]:
         try:
             sr = json.loads(line)
@@ -179,17 +206,20 @@ def main():
             ok_all = False
             detail3.append(f"JSONパース失敗: {e}")
             continue
-        rid = sr.get("run_id")
-        if rid not in S["new_run_ids"]:
+        if not isinstance(sr, dict):
             ok_all = False
-            detail3.append(f"run_id={rid!r} が new_run_ids に無い")
-        ev = sr.get("evidence", "")
-        ev_file = ev.split()[0] if ev else ""
-        if ev_file:
-            # 完全パスが candidate に無ければ同名ファイル（flattened 配置）を検索
-            if not (C / ev_file).exists() and not list(C.rglob(Path(ev_file).name)):
-                ok_all = False
-                detail3.append(f"evidence 指し先欠落: {ev_file}")
+            detail3.append("追記行が JSON オブジェクトではない")
+            continue
+        rid = sr.get("run_id")
+        if not isinstance(rid, str) or rid not in S["new_run_ids"] or rid in seen:
+            ok_all = False
+            detail3.append(f"run_id={rid!r} が未指定または重複")
+            continue
+        seen.add(rid)
+        ev = sr.get("evidence")
+        if not references_log(ev, C, logs):
+            ok_all = False
+            detail3.append(f"{rid}.evidence が欠落または検証対象ログと不一致: {ev!r}")
         for dotted, want in (S.get("report_checks", {}).get(rid, {})).items():
             try:
                 got = get_path(sr, dotted)
