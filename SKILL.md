@@ -71,7 +71,8 @@ Agent が実験を記録する時代、記録は「Agent の自己申告」に�
    - macOS: `script -r -q logs/run-001.log python code/analyze.py`
    - Linux: `sh {skill}/scripts/capture.sh logs/run-001.log python code/analyze.py`
      （timing・trailer は自動生成。罠は gotchas「証拠層（Linux）」参照）
-   - Windows/pwsh: `pwsh -NoProfile -File {skill}/scripts/capture.ps1 -Log logs/run-001.log -Cmd "python code/analyze.py"`
+   - Windows/pwsh: `pwsh -NoProfile -File {skill}/scripts/capture.ps1 -Log logs/run-001.log -Cmd python code/analyze.py`
+     （コマンド名と引数は分けて渡す。パイプ等を使う場合は `-Cmd ./run-001.ps1` でスクリプトを指定）
    - 失敗した run のログも**消さない**（traceback が証拠になる——R2 で冷開始 Agent が
      自発的に発見して価値を実証した）
 4. L2 追記（runs.jsonl に1行・JSON1行）:
