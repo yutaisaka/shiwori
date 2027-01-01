@@ -1,7 +1,7 @@
 ---
 name: shiwori
 description: SHIWORI（しをり）— Agentネイティブな研究記録プロトコル（git＋自己申告runs.jsonl＋タイムスタンプ付き外部証拠ログ＋決定ログ＋冷開始サブエージェント監査）。解析手法の設計・解析コードや設定ファイルの新規作成、解析の実行・過去runの再開・「この条件なんで選んだんだっけ」への回答・図表の根拠説明・記録の監査（改ざん検出・コミット特定）・別マシン/別OSへの記録の手渡しの際はこのスキルを使うこと。軽量で、DVC/MLflow/Quartoが不要（小規模・単独作業の範囲）。一回きりの素計算で再開も監査も不要な場合は使わない。
-version: 1.6.0
+version: 1.7.0
 ---
 
 # SHIWORI（しをり）
@@ -142,6 +142,18 @@ LAN 到達不能でも、機関Hub（eLabFTW 等）がコメント/添付とし�
 
 ## 変更履歴
 
+- **1.7.0** (2026-12-28): PR #2（fix/windows-capture-and-evidence）の統合——capture.ps1 を
+  書き直し: param() 廃止で残りの引数をそのままコマンドに渡し（子コマンドの -c や --log が
+  吸収される回帰修正）・LASTEXITCODE を初期化し `exit $rc` で子プロセスの終了コードを返す
+  （外部コマンドを呼ばない .ps1 にも rc=0）・stderr をログに残す・START 行にコマンド列を
+  JSON argv で記録。verify_run.py を厳格化: C2 は END rc をログの最終行でのみ認める
+  （コマンド出力の中の "END rc=0" で誤合格する穴を塞ぐ）・期待 stdout は出力行でのみ有効
+  （START 行・trailer に含まれる分は数えない）・log_files 空は FAIL。C3 は run_id が文字列で
+  1回ずつ出現することを要求し・追記行は JSON オブジェクトであること・evidence は C2 対象
+  ログのいずれかを参照することを要求（Windows バックスラッシュパス・末尾注記・flattened
+  配置に対応・絶対パスと .. は拒否）。tests/ に回帰テストを追加（verify_run 9件は Mac で
+  合格・capture.ps1 4件は pwsh 無きためスキップ）。SKILL.md の Windows 実行例を引数分離形
+  に更新。バージョンと変更履歴の追記（本行）は PR に伴っていなかったため別途記録。
 - **1.6.0** (2026-12-28): PR #1（fix/capture-and-demo）の統合——capture.sh が引数分割を
   シェルクォートで保持（`sh -c 'exit 3'` が `sh -c exit 3`（rc=0）になるバグ修正、c3 で
   rc=3 伝播を実測）・-e 無環境ではログ中の [capture.sh child-rc N] 行から rc を読む
